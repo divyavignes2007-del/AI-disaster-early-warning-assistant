@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e14;--bg2:#111620;--bg3:#161d28;--bg4:#1c2535;
+  --border:#2a3545;--border2:#3a4a5e;
+  --text:#e2e8f0;--text2:#8fa3bb;--text3:#5a7a99;
+  --flood:#3b82f6;--flood2:#60a5fa;--flood-bg:#0d1f3c;
+  --quake:#f59e0b;--quake2:#fbbf24;--quake-bg:#2a1a05;
+  --cyclone:#8b5cf6;--cyclone2:#a78bfa;--cyclone-bg:#1a1030;
+  --red:#ef4444;--red2:#fca5a5;--red-bg:#2a0a0a;
+  --green:#10b981;--green2:#6ee7b7;--green-bg:#042a1a;
+  --font-mono:'Space Mono',monospace;
+  --font-body:'DM Sans',sans-serif;
+  --radius:8px;
+  --alert-count:0;
+}
+
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:14px;min-height:100vh;overflow-x:hidden}
+
+/* Scanline texture */
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.04) 2px,rgba(0,0,0,.04) 4px);pointer-events:none;z-index:0}
+
+.shell{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh}
+
+/* Top Bar */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:8px}
+.logo-icon{width:28px;height:28px;position:relative;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:28px;height:28px}
+.logo-text{font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--text)}
+.logo-sub{font-family:var(--font-mono);font-size:9px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase}
+.status-bar{display:flex;align-items:center;gap:12px}
+.live-dot{width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(16,185,129,.4)}50%{opacity:.8;box-shadow:0 0 0 5px rgba(16,185,129,0)}}
+.live-label{font-family:var(--font-mono);font-size:10px;color:var(--green);letter-spacing:.1em}
+.timestamp{font-family:var(--font-mono);font-size:10px;color:var(--text3)}
+
+/* Nav tabs */
+.nav{display:flex;gap:2px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.nav-btn{padding:6px 14px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--text2);background:transparent;border:1px solid transparent;border-radius:var(--radius);cursor:pointer;transition:all .2s;text-transform:uppercase}
+.nav-btn:hover{color:var(--text);background:var(--bg3);border-color:var(--border)}
+.nav-btn.active{color:var(--text);background:var(--bg4);border-color:var(--border2)}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:var(--red);color:#fff;font-size:9px;font-family:var(--font-mono);border-radius:50%;margin-left:5px;animation:pulse-badge .8s infinite alternate}
+@keyframes pulse-badge{from{opacity:.7}to{opacity:1}}
+
+/* Panels */
+.panel{display:none;padding:16px;flex-direction:column;gap:14px;animation:fadeIn .3s ease}
+.panel.active{display:flex}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* Section headers */
+.section-hdr{font-family:var(--font-mono);font-size:10px;letter-spacing:.15em;color:var(--text3);text-transform:uppercase;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+/* Grid layouts */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+
+/* Cards */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.card-title{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--text3);text-transform:uppercase;margin-bottom:10px}
+.card-value{font-family:var(--font-mono);font-size:22px;font-weight:700;line-height:1}
+.card-sub{font-size:12px;color:var(--text2);margin-top:4px}
+
+/* Metric cards */
+.metric-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:4px}
+.metric-label{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--text3);text-transform:uppercase}
+.metric-val{font-family:var(--font-mono);font-size:18px;font-weight:700}
+.metric-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:2px 7px;border-radius:20px;margin-top:2px;width:fit-content}
+
+/* Alert items */
+.alert-list{display:flex;flex-direction:column;gap:8px}
+.alert-item{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg3);transition:all .2s;cursor:pointer;animation:slideIn .4s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.alert-item:hover{border-color:var(--border2);background:var(--bg4)}
+.alert-icon{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.alert-body{flex:1;min-width:0}
+.alert-title{font-weight:500;font-size:13px;margin-bottom:3px}
+.alert-meta{font-size:11px;color:var(--text2)}
+.alert-time{font-family:var(--font-mono);font-size:10px;color:var(--text3);flex-shrink:0;margin-top:2px}
+.sev-critical{border-left:3px solid var(--red)!important}
+.sev-high{border-left:3px solid var(--quake2)!important}
+.sev-medium{border-left:3px solid var(--cyclone2)!important}
+.sev-low{border-left:3px solid var(--flood2)!important}
+
+/* Probability bars */
+.prob-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.prob-label{font-size:12px;color:var(--text2);width:100px;flex-shrink:0}
+.prob-track{flex:1;height:6px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.prob-fill{height:100%;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+.prob-pct{font-family:var(--font-mono);font-size:11px;color:var(--text);width:36px;text-align:right;flex-shrink:0}
+
+/* Globe/Map placeholder */
+.map-container{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;position:relative}
+.map-svg{width:100%;height:100%}
+
+/* Gauge */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.gauge-label{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;color:var(--text3);text-transform:uppercase}
+
+/* Terminal / log */
+.terminal{background:#070b10;border:1px solid var(--border);border-radius:var(--radius);padding:12px;font-family:var(--font-mono);font-size:11px;color:var(--green2);max-height:200px;overflow-y:auto;line-height:1.8}
+.terminal::-webkit-scrollbar{width:4px}
+.terminal::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.log-line{opacity:0;animation:logFade .3s ease forwards}
+@keyframes logFade{to{opacity:1}}
+.log-time{color:var(--text3)}
+.log-ok{color:var(--green)}
+.log-warn{color:var(--quake2)}
+.log-err{color:var(--red)}
+.log-info{color:var(--flood2)}
+
+/* Input controls */
+.control-row{display:flex;gap:10px;align-items:flex-end}
+.form-group{display:flex;flex-direction:column;gap:5px;flex:1}
+.form-label{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--text3);text-transform:uppercase}
+.form-input,.form-select{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:7px 10px;color:var(--text);font-family:var(--font-body);font-size:13px;width:100%;transition:border-color .2s}
+.form-input:focus,.form-select:focus{outline:none;border-color:var(--border2)}
+.form-select option{background:var(--bg3)}
+.btn{padding:8px 16px;border-radius:var(--radius);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;cursor:pointer;transition:all .2s;border:1px solid;text-transform:uppercase;white-space:nowrap}
+.btn-primary{background:var(--flood);border-color:var(--flood);color:#fff}
+.btn-primary:hover{background:var(--flood2);border-color:var(--flood2)}
+.btn-secondary{background:transparent;border-color:var(--border2);color:var(--text2)}
+.btn-secondary:hover{background:var(--bg4);color:var(--text);border-color:var(--text2)}
+.btn-danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn-danger:hover{filter:brightness(1.15)}
+.btn-sm{padding:5px 11px;font-size:10px}
+
+/* Code blocks */
+.code-block{background:#070b10;border:1px solid var(--border);border-radius:var(--radius);padding:14px;font-family:var(--font-mono);font-size:11px;line-height:1.8;overflow-x:auto;position:relative}
+.code-block .kw{color:#c792ea}.code-block .fn{color:#82aaff}.code-block .str{color:#c3e88d}.code-block .num{color:#f78c6c}.code-block .cmt{color:var(--text3)}.code-block .var{color:#f07178}
+.copy-btn{position:absolute;top:8px;right:8px;padding:3px 9px;font-family:var(--font-mono);font-size:9px;background:var(--bg4);border:1px solid var(--border2);color:var(--text3);border-radius:4px;cursor:pointer;letter-spacing:.05em}
+.copy-btn:hover{color:var(--text);border-color:var(--text2)}
+
+/* Steps */
+.step-list{display:flex;flex-direction:column;gap:0}
+.step-item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--border)}
+.step-item:last-child{border-bottom:none}
+.step-num{width:28px;height:28px;background:var(--bg4);border:1px solid var(--border2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:11px;color:var(--text2);flex-shrink:0}
+.step-body{flex:1}
+.step-title{font-weight:500;font-size:14px;margin-bottom:4px}
+.step-desc{font-size:12px;color:var(--text2);line-height:1.6}
+
+/* Tabs within panels */
+.inner-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:14px}
+.inner-tab{padding:8px 14px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;text-transform:uppercase;transition:all .2s}
+.inner-tab:hover{color:var(--text2)}
+.inner-tab.active{color:var(--flood2);border-bottom-color:var(--flood2)}
+.inner-panel{display:none}
+.inner-panel.active{display:block}
+
+/* Scrollable areas */
+.scroll-y{overflow-y:auto;max-height:360px;padding-right:4px}
+.scroll-y::-webkit-scrollbar{width:4px}
+.scroll-y::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* Tags / badges */
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-family:var(--font-mono);letter-spacing:.05em;white-space:nowrap}
+.tag-flood{background:var(--flood-bg);color:var(--flood2);border:1px solid rgba(59,130,246,.3)}
+.tag-quake{background:var(--quake-bg);color:var(--quake2);border:1px solid rgba(245,158,11,.3)}
+.tag-cyclone{background:var(--cyclone-bg);color:var(--cyclone2);border:1px solid rgba(139,92,246,.3)}
+.tag-green{background:var(--green-bg);color:var(--green2);border:1px solid rgba(16,185,129,.3)}
+.tag-red{background:var(--red-bg);color:var(--red2);border:1px solid rgba(239,68,68,.3)}
+.tag-gray{background:var(--bg4);color:var(--text2);border:1px solid var(--border)}
+
+/* Progress / training */
+.train-progress{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin:4px 0}
+.train-fill{height:100%;border-radius:2px;background:var(--flood);transition:width .4s}
+
+/* Confusion matrix */
+.matrix-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;text-align:center}
+.matrix-cell{padding:8px 4px;border-radius:4px;font-family:var(--font-mono);font-size:11px}
+.matrix-hdr{background:var(--bg4);color:var(--text3);font-size:9px}
+.matrix-tp{background:rgba(16,185,129,.2);color:var(--green2)}
+.matrix-tn{background:rgba(16,185,129,.15);color:var(--green2)}
+.matrix-fp{background:rgba(239,68,68,.15);color:var(--red2)}
+.matrix-fn{background:rgba(239,68,68,.1);color:var(--red2)}
+
+/* Tooltip */
+.tooltip{position:relative;cursor:help}
+.tooltip::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--bg4);border:1px solid var(--border2);color:var(--text);font-size:11px;padding:5px 9px;border-radius:6px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s;z-index:200}
+.tooltip:hover::after{opacity:1}
+
+/* GitHub tree */
+.tree{font-family:var(--font-mono);font-size:12px;line-height:2;color:var(--text2)}
+.tree .dir{color:var(--flood2)}
+.tree .file{color:var(--text2)}
+.tree .cmt2{color:var(--text3)}
+
+/* Animated counter */
+.anim-num{display:inline-block;transition:all .5s}
+
+/* Alert toast */
+.toast-area{position:fixed;top:60px;right:16px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--red-bg);border:1px solid rgba(239,68,68,.5);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text);max-width:280px;pointer-events:all;animation:toastIn .3s ease,toastOut .3s ease 3.7s forwards;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(20px)}}
+.toast-title{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--red2);margin-bottom:4px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- Toast area -->
+<div class="toast-area" id="toastArea"></div>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 28 28" fill="none">
+        <circle cx="14" cy="14" r="13" stroke="#3b82f6" stroke-width="1.5" opacity=".5"/>
+        <path d="M14 4 L16 12 L14 10 L12 12 Z" fill="#60a5fa"/>
+        <circle cx="14" cy="14" r="3" fill="#f59e0b"/>
+        <path d="M8 20 Q14 14 20 20" stroke="#8b5cf6" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <path d="M4 14 Q8 10 12 14" stroke="#3b82f6" stroke-width="1" fill="none" stroke-linecap="round" opacity=".6"/>
+        <path d="M16 14 Q20 10 24 14" stroke="#3b82f6" stroke-width="1" fill="none" stroke-linecap="round" opacity=".6"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">DISASTERWATCH</div>
+      <div class="logo-sub">AI Early Warning System v2.4</div>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="live-dot"></div>
+    <div class="live-label">MONITORING LIVE</div>
+    <div class="timestamp" id="clock">--:--:-- UTC</div>
+  </div>
+</div>
+
+<!-- Nav -->
+<div class="nav">
+  <button class="nav-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+  <button class="nav-btn" onclick="switchTab('alerts')">Alerts<span class="badge" id="alertBadge">3</span></button>
+  <button class="nav-btn" onclick="switchTab('predict')">Predict</button>
+  <button class="nav-btn" onclick="switchTab('model')">ML Model</button>
+  <button class="nav-btn" onclick="switchTab('code')">Code</button>
+  <button class="nav-btn" onclick="switchTab('setup')">Setup</button>
+</div>
+
+<!-- ===================== DASHBOARD ===================== -->
+<div class="panel active" id="tab-dashboard">
+  
+  <!-- Metric Row -->
+  <div class="grid4">
+    <div class="metric-card">
+      <div class="metric-label">Active Alerts</div>
+      <div class="metric-val" style="color:var(--red)" id="m-alerts">3</div>
+      <div class="metric-badge tag-red">Critical: 1</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Zones Monitored</div>
+      <div class="metric-val" style="color:var(--flood2)">142</div>
+      <div class="metric-badge tag-flood">+12 today</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Model Accuracy</div>
+      <div class="metric-val" style="color:var(--green)">91.4%</div>
+      <div class="metric-badge tag-green">RF + LSTM</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">SMS Sent</div>
+      <div class="metric-val" style="color:var(--cyclone2)" id="m-sms">847</div>
+      <div class="metric-badge tag-gray">Last 24h</div>
+    </div>
+  </div>
+
+  <!-- Map + Probabilities -->
+  <div class="grid2">
+    <!-- Live Map -->
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <div class="card-title" style="margin:0">Live Risk Map</div>
+        <div style="display:flex;gap:8px">
+          <span class="tag tag-red" style="font-size:9px">● Critical</span>
+          <span class="tag tag-quake" style="font-size:9px">● High</span>
+          <span class="tag tag-flood" style="font-size:9px">● Medium</span>
+        </div>
+      </div>
+      <div class="map-container" style="height:220px">
+        <svg class="map-svg" viewBox="0 0 500 240" id="liveMap" style="background:#0d1520">
+          <!-- Simplified world-like shapes -->
+          <!-- Americas -->
+          <path d="M60 40 L90 38 L110 50 L115 80 L105 120 L95 160 L80 185 L65 190 L55 170 L50 140 L55 100 L52 70 Z" fill="#1a2535" stroke="#2a3545" stroke-width="0.5"/>
+          <!-- Europe/Africa -->
+          <path d="M200 30 L240 28 L250 50 L245 80 L250 120 L240 160 L220 185 L205 175 L195 150 L200 110 L195 70 L198 45 Z" fill="#1a2535" stroke="#2a3545" stroke-width="0.5"/>
+          <!-- Asia/Pacific -->
+          <path d="M270 25 L350 22 L390 35 L400 60 L390 90 L380 120 L360 150 L330 160 L300 155 L280 140 L265 110 L260 75 L265 45 Z" fill="#1a2535" stroke="#2a3545" stroke-width="0.5"/>
+          <!-- Australia -->
+          <path d="M340 170 L380 165 L395 180 L390 205 L365 215 L340 205 L330 190 Z" fill="#1a2535" stroke="#2a3545" stroke-width="0.5"/>
+          
+          <!-- Grid lines (lat/lon) -->
+          <line x1="0" y1="120" x2="500" y2="120" stroke="#2a3545" stroke-width="0.5" opacity=".5"/>
+          <line x1="250" y1="0" x2="250" y2="240" stroke="#2a3545" stroke-width="0.5" opacity=".5"/>
+          
+          <!-- Alert zones (animated circles) -->
+          <!-- Flood - Bay of Bengal -->
+          <circle cx="305" cy="95" r="18" fill="rgba(59,130,246,.15)" stroke="#3b82f6" stroke-width="1" opacity=".8">
+            <animate attributeName="r" values="16;22;16" dur="3s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values=".8;.4;.8" dur="3s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="305" cy="95" r="5" fill="#3b82f6"/>
+          
+          <!-- Cyclone - Arabian Sea -->
+          <circle cx="275" cy="100" r="22" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1" opacity=".7">
+            <animate attributeName="r" values="20;27;20" dur="2.5s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values=".7;.3;.7" dur="2.5s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="275" cy="100" r="5" fill="#8b5cf6"/>
+          
+          <!-- Earthquake - Japan -->
+          <circle cx="375" cy="72" r="14" fill="rgba(245,158,11,.15)" stroke="#f59e0b" stroke-width="1" opacity=".9">
+            <animate attributeName="r" values="12;18;12" dur="2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values=".9;.4;.9" dur="2s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="375" cy="72" r="5" fill="#ef4444"/>
+          
+          <!-- Minor flood - SE Asia -->
+          <circle cx="340" cy="118" r="10" fill="rgba(59,130,246,.1)" stroke="#60a5fa" stroke-width="0.8" opacity=".6"/>
+          <circle cx="340" cy="118" r="3" fill="#60a5fa"/>
+          
+          <!-- Labels -->
+          <text x="305" y="118" text-anchor="middle" fill="#60a5fa" font-size="8" font-family="monospace">FLOOD</text>
+          <text x="267" y="124" text-anchor="middle" fill="#a78bfa" font-size="8" font-family="monospace">CYCLONE</text>
+          <text x="375" y="91" text-anchor="middle" fill="#fbbf24" font-size="8" font-family="monospace">M6.2</text>
+          
+          <!-- Scan line effect -->
+          <rect x="0" y="0" width="500" height="240" fill="url(#scanFill)" opacity=".03"/>
+          <defs>
+            <pattern id="scanFill" x="0" y="0" width="500" height="4" patternUnits="userSpaceOnUse">
+              <rect x="0" y="0" width="500" height="1" fill="#fff"/>
+            </pattern>
+          </defs>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Risk Probabilities -->
+    <div class="card">
+      <div class="card-title">Current Risk Probabilities</div>
+      
+      <div style="margin-bottom:14px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);text-transform:uppercase;margin-bottom:8px;letter-spacing:.1em">SOUTH ASIA REGION</div>
+        <div class="prob-row">
+          <div class="prob-label">Flood</div>
+          <div class="prob-track"><div class="prob-fill" style="width:78%;background:var(--flood)"></div></div>
+          <div class="prob-pct">78%</div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label">Cyclone</div>
+          <div class="prob-track"><div class="prob-fill" style="width:61%;background:var(--cyclone)"></div></div>
+          <div class="prob-pct">61%</div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label">Earthquake</div>
+          <div class="prob-track"><div class="prob-fill" style="width:22%;background:var(--quake)"></div></div>
+          <div class="prob-pct">22%</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);text-transform:uppercase;margin-bottom:8px;letter-spacing:.1em">PACIFIC RING</div>
+        <div class="prob-row">
+          <div class="prob-label">Earthquake</div>
+          <div class="prob-track"><div class="prob-fill" style="width:84%;background:var(--red)"></div></div>
+          <div class="prob-pct">84%</div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label">Tsunami</div>
+          <div class="prob-track"><div class="prob-fill" style="width:45%;background:var(--flood)"></div></div>
+          <div class="prob-pct">45%</div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label">Cyclone</div>
+          <div class="prob-track"><div class="prob-fill" style="width:33%;background:var(--cyclone)"></div></div>
+          <div class="prob-pct">33%</div>
+        </div>
+      </div>
+
+      <button class="btn btn-secondary btn-sm" onclick="refreshProbs()" style="width:100%">↻ Refresh Predictions</button>
+    </div>
+  </div>
+
+  <!-- Recent Events + System Status -->
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Recent Events (24h)</div>
+      <div class="alert-list scroll-y" style="max-height:200px">
+        <div class="alert-item sev-critical">
+          <div class="alert-icon" style="background:var(--red-bg)">🌊</div>
+          <div class="alert-body">
+            <div class="alert-title">Major Flood Warning — Bangladesh Delta</div>
+            <div class="alert-meta"><span class="tag tag-flood">Flood</span> &nbsp;Sev: Critical &nbsp;·&nbsp; Conf: 91%</div>
+          </div>
+          <div class="alert-time">02:14</div>
+        </div>
+        <div class="alert-item sev-high">
+          <div class="alert-icon" style="background:var(--cyclone-bg)">🌀</div>
+          <div class="alert-body">
+            <div class="alert-title">Cyclone Formation — Arabian Sea</div>
+            <div class="alert-meta"><span class="tag tag-cyclone">Cyclone</span> &nbsp;Sev: High &nbsp;·&nbsp; Conf: 76%</div>
+          </div>
+          <div class="alert-time">04:38</div>
+        </div>
+        <div class="alert-item sev-high">
+          <div class="alert-icon" style="background:var(--quake-bg)">⚡</div>
+          <div class="alert-body">
+            <div class="alert-title">M6.2 Earthquake — Honshu, Japan</div>
+            <div class="alert-meta"><span class="tag tag-quake">Seismic</span> &nbsp;Sev: High &nbsp;·&nbsp; Conf: 99%</div>
+          </div>
+          <div class="alert-time">06:51</div>
+        </div>
+        <div class="alert-item sev-medium">
+          <div class="alert-icon" style="background:var(--flood-bg)">🌧</div>
+          <div class="alert-body">
+            <div class="alert-title">Heavy Rainfall Advisory — Thailand</div>
+            <div class="alert-meta"><span class="tag tag-flood">Flood</span> &nbsp;Sev: Medium &nbsp;·&nbsp; Conf: 68%</div>
+          </div>
+          <div class="alert-time">08:03</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Terminal Log -->
+    <div class="card" style="padding:0">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <div class="card-title" style="margin:0">System Log</div>
+        <button class="btn btn-secondary btn-sm" onclick="addLog()">+ Simulate</button>
+      </div>
+      <div style="padding:10px">
+        <div class="terminal" id="terminal">
+          <div class="log-line"><span class="log-time">[00:01:04]</span> <span class="log-ok">INFO</span> &nbsp;System initialised. Models loaded.</div>
+          <div class="log-line" style="animation-delay:.1s"><span class="log-time">[00:01:06]</span> <span class="log-info">DATA</span> &nbsp;Weather API polled — 142 sensors OK.</div>
+          <div class="log-line" style="animation-delay:.2s"><span class="log-time">[00:02:14]</span> <span class="log-warn">WARN</span> &nbsp;Flood threshold exceeded: BD-Delta (score=0.91)</div>
+          <div class="log-line" style="animation-delay:.3s"><span class="log-time">[00:02:14]</span> <span class="log-err">ALERT</span> SMS dispatch: 413 recipients — OK</div>
+          <div class="log-line" style="animation-delay:.4s"><span class="log-time">[00:04:38]</span> <span class="log-warn">WARN</span> &nbsp;Cyclone seed detected: AS-87.4°E (conf=0.76)</div>
+          <div class="log-line" style="animation-delay:.5s"><span class="log-time">[00:06:51]</span> <span class="log-err">ALERT</span> Seismic: M6.2 Honshu — USGS confirmed</div>
+          <div class="log-line" style="animation-delay:.6s"><span class="log-time">[00:08:03]</span> <span class="log-ok">OK&nbsp;&nbsp;&nbsp;</span> Model retrain complete. Acc=91.4%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ALERTS ===================== -->
+<div class="panel" id="tab-alerts">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="section-hdr" style="border:none;padding:0">Active Alerts</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-secondary btn-sm" onclick="sendTestAlert()">Send Test Alert</button>
+      <button class="btn btn-danger btn-sm" onclick="simulateEmergency()">Simulate Emergency</button>
+    </div>
+  </div>
+
+  <!-- Alert composer -->
+  <div class="card">
+    <div class="card-title">Manual Alert Dispatch</div>
+    <div class="control-row" style="margin-bottom:10px">
+      <div class="form-group">
+        <div class="form-label">Disaster Type</div>
+        <select class="form-select" id="alertType">
+          <option value="flood">Flood</option>
+          <option value="cyclone">Cyclone</option>
+          <option value="earthquake">Earthquake</option>
+          <option value="tsunami">Tsunami</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Severity</div>
+        <select class="form-select" id="alertSev">
+          <option>Critical</option>
+          <option>High</option>
+          <option>Medium</option>
+          <option>Low</option>
+        </select>
+      </div>
+      <div class="form-group" style="flex:2">
+        <div class="form-label">Location / Message</div>
+        <input class="form-input" id="alertMsg" placeholder="e.g. Mumbai coast — cyclone landfall expected 6h" value="Bay of Bengal — flood surge approaching">
+      </div>
+      <button class="btn btn-primary" onclick="dispatchAlert()">Dispatch</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" checked id="chkSMS"> SMS</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" checked id="chkEmail"> Email</label>
+      <label style="display:flex;align-items:center;gap=6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chkPush"> Push Notification</label>
+    </div>
+  </div>
+
+  <!-- Alert feed -->
+  <div id="alertFeed" class="alert-list scroll-y" style="max-height:420px">
+    <!-- filled dynamically -->
+  </div>
+</div>
+
+<!-- ===================== PREDICT ===================== -->
+<div class="panel" id="tab-predict">
+  <div class="section-hdr">Run Prediction</div>
+  
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Input Parameters</div>
+      <div class="grid2" style="gap:10px;margin-bottom:10px">
+        <div class="form-group">
+          <div class="form-label">Region</div>
+          <select class="form-select" id="pRegion">
+            <option>South Asia</option>
+            <option>Southeast Asia</option>
+            <option>Pacific Ring</option>
+            <option>East Africa</option>
+            <option>Caribbean</option>
+            <option>Mediterranean</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">Disaster Type</div>
+          <select class="form-select" id="pType">
+            <option>Flood</option>
+            <option>Cyclone</option>
+            <option>Earthquake</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">Rainfall (mm/day)</div>
+          <input class="form-input" type="number" id="pRain" value="185" min="0" max="500">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Wind Speed (km/h)</div>
+          <input class="form-input" type="number" id="pWind" value="82" min="0" max="300">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Seismic Activity</div>
+          <input class="form-input" type="number" id="pSeismic" value="3.8" step="0.1" min="0" max="10">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Sea Surface Temp (°C)</div>
+          <input class="form-input" type="number" id="pSST" value="29.5" step="0.1">
+        </div>
+        <div class="form-group">
+          <div class="form-label">River Level (m)</div>
+          <input class="form-input" type="number" id="pRiver" value="8.4" step="0.1">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Soil Moisture (%)</div>
+          <input class="form-input" type="number" id="pSoil" value="87" min="0" max="100">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px">
+        <div class="form-label">Model</div>
+        <select class="form-select" id="pModel">
+          <option>Random Forest (Recommended)</option>
+          <option>LSTM Neural Network</option>
+          <option>Ensemble (RF + LSTM)</option>
+          <option>XGBoost</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="runPrediction()">▶ Run Prediction</button>
+    </div>
+
+    <div class="card" id="predResult">
+      <div class="card-title">Prediction Result</div>
+      <div style="text-align:center;padding:40px 20px;color:var(--text3)">
+        <div style="font-size:32px;margin-bottom:10px">🔮</div>
+        <div style="font-family:var(--font-mono);font-size:12px">Enter parameters and run prediction</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Importance -->
+  <div class="card">
+    <div class="card-title">Feature Importance (Random Forest)</div>
+    <div id="featureChart">
+      <div style="margin-bottom:8px"><div class="prob-row"><div class="prob-label" style="font-size:12px">Rainfall (mm)</div><div class="prob-track"><div class="prob-fill" style="width:89%;background:var(--flood)"></div></div><div class="prob-pct">0.89</div></div></div>
+      <div style="margin-bottom:8px"><div class="prob-row"><div class="prob-label" style="font-size:12px">River Level</div><div class="prob-track"><div class="prob-fill" style="width:81%;background:var(--flood2)"></div></div><div class="prob-pct">0.81</div></div></div>
+      <div style="margin-bottom:8px"><div class="prob-row"><div class="prob-label" style="font-size:12px">Soil Moisture</div><div class="prob-track"><div class="prob-fill" style="width:72%;background:var(--cyclone)"></div></div><div class="prob-pct">0.72</div></div></div>
+      <div style="margin-bottom:8px"><div class="prob-row"><div class="prob-label" style="font-size:12px">Wind Speed</div><div class="prob-track"><div class="prob-fill" style="width:65%;background:var(--cyclone2)"></div></div><div class="prob-pct">0.65</div></div></div>
+      <div style="margin-bottom:8px"><div class="prob-row"><div class="prob-label" style="font-size:12px">Seismic (M)</div><div class="prob-track"><div class="prob-fill" style="width:58%;background:var(--quake)"></div></div><div class="prob-pct">0.58</div></div></div>
+      <div><div class="prob-row"><div class="prob-label" style="font-size:12px">SST (°C)</div><div class="prob-track"><div class="prob-fill" style="width:44%;background:var(--quake2)"></div></div><div class="prob-pct">0.44</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ML MODEL ===================== -->
+<div class="panel" id="tab-model">
+  <div class="inner-tabs">
+    <div class="inner-tab active" onclick="switchInner(this,'m-arch')">Architecture</div>
+    <div class="inner-tab" onclick="switchInner(this,'m-train')">Training</div>
+    <div class="inner-tab" onclick="switchInner(this,'m-eval')">Evaluation</div>
+    <div class="inner-tab" onclick="switchInner(this,'m-data')">Datasets & APIs</div>
+  </div>
+
+  <div class="inner-panel active" id="m-arch">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Random Forest Classifier</div>
+        <div style="font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:12px">
+          An ensemble of 200 decision trees trained on historical disaster data. Each tree votes on the outcome — majority wins. Best for tabular sensor data with mixed feature types.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+            <span style="color:var(--text3)">n_estimators</span><span class="tag tag-flood">200</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+            <span style="color:var(--text3)">max_depth</span><span class="tag tag-flood">15</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+            <span style="color:var(--text3)">Features</span><span class="tag tag-flood">14</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12px">
+            <span style="color:var(--text3)">Classes</span><span class="tag tag-green">4 (no event, flood, cyclone, quake)</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">LSTM Neural Network</div>
+        <div style="font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:12px">
+          Long Short-Term Memory network — reads time-series sequences (e.g. 72h of weather data). Captures temporal patterns like slowly building flood conditions.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+            <span style="color:var(--text3)">Input window</span><span class="tag tag-cyclone">72 hours</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+            <span style="color:var(--text3)">LSTM layers</span><span class="tag tag-cyclone">2 × 128 units</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
+            <span style="color:var(--text3)">Dropout</span><span class="tag tag-cyclone">0.3</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12px">
+            <span style="color:var(--text3)">Output</span><span class="tag tag-green">Softmax probabilities</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Architecture flow -->
+    <div class="card">
+      <div class="card-title">System Architecture Flow</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 0;justify-content:center;font-size:11px;font-family:var(--font-mono)">
+        <div style="background:var(--bg4);border:1px solid var(--border2);padding:8px 12px;border-radius:6px;text-align:center;color:var(--flood2)">Weather<br>APIs</div>
+        <div style="color:var(--text3)">→</div>
+        <div style="background:var(--bg4);border:1px solid var(--border2);padding:8px 12px;border-radius:6px;text-align:center;color:var(--flood2)">Seismic<br>Feeds</div>
+        <div style="color:var(--text3)">→</div>
+        <div style="background:var(--flood-bg);border:1px solid rgba(59,130,246,.4);padding:8px 14px;border-radius:6px;text-align:center;color:var(--flood2)">Data<br>Pipeline</div>
+        <div style="color:var(--text3)">→</div>
+        <div style="background:var(--cyclone-bg);border:1px solid rgba(139,92,246,.4);padding:8px 14px;border-radius:6px;text-align:center;color:var(--cyclone2)">Feature<br>Engineering</div>
+        <div style="color:var(--text3)">→</div>
+        <div style="background:var(--quake-bg);border:1px solid rgba(245,158,11,.4);padding:8px 14px;border-radius:6px;text-align:center;color:var(--quake2)">RF + LSTM<br>Models</div>
+        <div style="color:var(--text3)">→</div>
+        <div style="background:var(--green-bg);border:1px solid rgba(16,185,129,.4);padding:8px 14px;border-radius:6px;text-align:center;color:var(--green2)">Alert<br>Engine</div>
+        <div style="color:var(--text3)">→</div>
+        <div style="background:var(--red-bg);border:1px solid rgba(239,68,68,.4);padding:8px 14px;border-radius:6px;text-align:center;color:var(--red2)">SMS/<br>Email</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="m-train">
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-title">Training Simulation</div>
+      <div class="control-row" style="margin-bottom:14px">
+        <div class="form-group">
+          <div class="form-label">Epochs</div>
+          <input class="form-input" type="number" id="trainEpochs" value="50" min="1" max="200">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Learning Rate</div>
+          <select class="form-select" id="trainLR">
+            <option>0.001</option><option>0.0001</option><option>0.01</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">Batch Size</div>
+          <select class="form-select"><option>32</option><option>64</option><option>128</option></select>
+        </div>
+        <button class="btn btn-primary" onclick="simulateTrain()">▶ Train</button>
+      </div>
+      <div id="trainLog" style="display:none">
+        <div id="trainBars" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+        <div class="terminal" id="trainTerminal" style="max-height:140px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="m-eval">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Model Metrics</div>
+        <div class="grid2" style="gap:8px;margin-bottom:14px">
+          <div class="metric-card">
+            <div class="metric-label">Accuracy</div>
+            <div class="metric-val" style="font-size:20px;color:var(--green)">91.4%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Precision</div>
+            <div class="metric-val" style="font-size:20px;color:var(--flood2)">88.7%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Recall</div>
+            <div class="metric-val" style="font-size:20px;color:var(--cyclone2)">92.1%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">F1 Score</div>
+            <div class="metric-val" style="font-size:20px;color:var(--quake2)">90.4%</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:12px">
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)">
+            <span style="color:var(--text3)">ROC-AUC</span><span class="tag tag-green">0.97</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)">
+            <span style="color:var(--text3)">False Positive Rate</span><span class="tag tag-quake">6.8%</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0">
+            <span style="color:var(--text3)">Lead Time (avg)</span><span class="tag tag-flood">14.2 hours</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Confusion Matrix</div>
+        <div class="matrix-grid">
+          <div class="matrix-cell matrix-hdr">Actual↓ Pred→</div>
+          <div class="matrix-cell matrix-hdr">Flood</div>
+          <div class="matrix-cell matrix-hdr">Cyclone</div>
+          <div class="matrix-cell matrix-hdr">Quake</div>
+          <div class="matrix-cell matrix-hdr">Flood</div>
+          <div class="matrix-cell matrix-tp">342</div>
+          <div class="matrix-cell matrix-fp">18</div>
+          <div class="matrix-cell matrix-fp">4</div>
+          <div class="matrix-cell matrix-hdr">Cyclone</div>
+          <div class="matrix-cell matrix-fn">22</div>
+          <div class="matrix-cell matrix-tp">278</div>
+          <div class="matrix-cell matrix-fp">11</div>
+          <div class="matrix-cell matrix-hdr">Quake</div>
+          <div class="matrix-cell matrix-fn">3</div>
+          <div class="matrix-cell matrix-fp">7</div>
+          <div class="matrix-cell matrix-tp">419</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <span style="font-size:10px;color:var(--text3)"><span style="color:var(--green2)">■</span> True Positive/Negative</span>
+          <span style="font-size:10px;color:var(--text3)"><span style="color:var(--red2)">■</span> False Positive/Negative</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="m-data">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Recommended Datasets</div>
+        <div class="step-list">
+          <div class="step-item" style="padding:10px 0">
+            <div style="width:32px;height:32px;background:var(--flood-bg);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">🌧</div>
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">NOAA Global Weather</div>
+              <div class="step-desc" style="font-size:11px">Historical weather: rain, wind, pressure. Free, daily updates.</div>
+              <span class="tag tag-green" style="margin-top:4px">Free</span>
+            </div>
+          </div>
+          <div class="step-item" style="padding:10px 0">
+            <div style="width:32px;height:32px;background:var(--quake-bg);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">⚡</div>
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">USGS Earthquake Catalog</div>
+              <div class="step-desc" style="font-size:11px">Real-time seismic data, M1.0+ globally. API + CSV downloads.</div>
+              <span class="tag tag-green" style="margin-top:4px">Free</span>
+            </div>
+          </div>
+          <div class="step-item" style="padding:10px 0">
+            <div style="width:32px;height:32px;background:var(--cyclone-bg);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">🌀</div>
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">IBTrACS Cyclone Tracks</div>
+              <div class="step-desc" style="font-size:11px">Best track archive for tropical cyclones 1842–present.</div>
+              <span class="tag tag-green" style="margin-top:4px">Free</span>
+            </div>
+          </div>
+          <div class="step-item" style="padding:10px 0">
+            <div style="width:32px;height:32px;background:var(--flood-bg);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">🌊</div>
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">Global Flood Database</div>
+              <div class="step-desc" style="font-size:11px">Flood event catalogue with impact data 1985–2021.</div>
+              <span class="tag tag-green" style="margin-top:4px">Free</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Real-time APIs</div>
+        <div class="step-list">
+          <div class="step-item" style="padding:10px 0">
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">OpenWeatherMap API</div>
+              <div class="step-desc" style="font-size:11px">Current + forecast weather. Free tier: 1000 calls/day.</div>
+              <code style="font-size:10px;color:var(--flood2)">api.openweathermap.org/data/2.5/</code>
+            </div>
+          </div>
+          <div class="step-item" style="padding:10px 0">
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">USGS Earthquake Feed</div>
+              <div class="step-desc" style="font-size:11px">GeoJSON feed updated every minute. M2.5+ worldwide.</div>
+              <code style="font-size:10px;color:var(--quake2)">earthquake.usgs.gov/earthquakes/feed/</code>
+            </div>
+          </div>
+          <div class="step-item" style="padding:10px 0">
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">NASA GDACS</div>
+              <div class="step-desc" style="font-size:11px">Global disaster alerts & coordination system. RSS + API.</div>
+              <code style="font-size:10px;color:var(--green2)">gdacs.org/xml/rss.xml</code>
+            </div>
+          </div>
+          <div class="step-item" style="padding:10px 0">
+            <div class="step-body">
+              <div class="step-title" style="font-size:12px">Twilio SMS API</div>
+              <div class="step-desc" style="font-size:11px">Send SMS alerts programmatically. Trial credits available.</div>
+              <code style="font-size:10px;color:var(--cyclone2)">api.twilio.com/2010-04-01/</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== CODE ===================== -->
+<div class="panel" id="tab-code">
+  <div class="inner-tabs">
+    <div class="inner-tab active" onclick="switchInner(this,'c-preprocess')">Preprocessing</div>
+    <div class="inner-tab" onclick="switchInner(this,'c-model')">Model Training</div>
+    <div class="inner-tab" onclick="switchInner(this,'c-predict')">Prediction</div>
+    <div class="inner-tab" onclick="switchInner(this,'c-alert')">Alert System</div>
+    <div class="inner-tab" onclick="switchInner(this,'c-flask')">Flask App</div>
+  </div>
+
+  <div class="inner-panel active" id="c-preprocess">
+    <div class="code-block">
+      <button class="copy-btn" onclick="copyCode(this)">COPY</button>
+<pre><span class="cmt"># data_preprocessing.py — Clean & engineer features</span>
+<span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> sklearn.preprocessing <span class="kw">import</span> StandardScaler
+<span class="kw">from</span> sklearn.impute <span class="kw">import</span> SimpleImputer
+
+<span class="kw">def</span> <span class="fn">load_and_merge</span>(weather_path, seismic_path, flood_path):
+    <span class="str">"""Load CSVs and merge on date + region."""</span>
+    df_w = pd.read_csv(weather_path, parse_dates=[<span class="str">'date'</span>])
+    df_s = pd.read_csv(seismic_path, parse_dates=[<span class="str">'date'</span>])
+    df_f = pd.read_csv(flood_path,   parse_dates=[<span class="str">'date'</span>])
+    <span class="cmt"># Merge all datasets on date + region</span>
+    df = df_w.merge(df_s, on=[<span class="str">'date'</span>,<span class="str">'region'</span>], how=<span class="str">'left'</span>)
+    df = df.merge(df_f, on=[<span class="str">'date'</span>,<span class="str">'region'</span>], how=<span class="str">'left'</span>)
+    <span class="kw">return</span> df
+
+<span class="kw">def</span> <span class="fn">engineer_features</span>(df):
+    <span class="str">"""Create derived features that improve prediction."""</span>
+    <span class="cmt"># Rolling averages (7-day window) for trend detection</span>
+    df[<span class="str">'rain_7d_avg'</span>]  = df.groupby(<span class="str">'region'</span>)[<span class="str">'rainfall_mm'</span>].transform(
+        <span class="kw">lambda</span> x: x.rolling(<span class="num">7</span>, min_periods=<span class="num">1</span>).mean())
+    df[<span class="str">'wind_7d_max'</span>]  = df.groupby(<span class="str">'region'</span>)[<span class="str">'wind_speed'</span>].transform(
+        <span class="kw">lambda</span> x: x.rolling(<span class="num">7</span>).max())
+    <span class="cmt"># Anomaly flag: rainfall > 2 std above historical mean</span>
+    mean_r = df[<span class="str">'rainfall_mm'</span>].mean()
+    std_r  = df[<span class="str">'rainfall_mm'</span>].std()
+    df[<span class="str">'rain_anomaly'</span>] = ((df[<span class="str">'rainfall_mm'</span>] - mean_r) / std_r).clip(-<span class="num">3</span>, <span class="num">3</span>)
+    <span class="cmt"># Cyclone potential: high SST + high wind = danger</span>
+    df[<span class="str">'cyclone_idx'</span>] = df[<span class="str">'sst_celsius'</span>] * df[<span class="str">'wind_speed'</span>] / <span class="num">1000</span>
+    <span class="cmt"># Flood risk: rainfall + river level + soil saturation</span>
+    df[<span class="str">'flood_score'</span>] = (
+        df[<span class="str">'rainfall_mm'</span>]  * <span class="num">0.4</span> +
+        df[<span class="str">'river_level_m'</span>] * <span class="num">0.35</span> +
+        df[<span class="str">'soil_moisture'</span>] * <span class="num">0.25</span>
+    )
+    <span class="kw">return</span> df
+
+<span class="kw">def</span> <span class="fn">clean_and_scale</span>(df, feature_cols, target_col):
+    <span class="str">"""Handle NaN values and normalise features."""</span>
+    X = df[feature_cols].copy()
+    y = df[target_col].copy()
+    <span class="cmt"># Fill missing values with median</span>
+    imputer = SimpleImputer(strategy=<span class="str">'median'</span>)
+    X_imputed = imputer.fit_transform(X)
+    <span class="cmt"># Scale to zero mean, unit variance</span>
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X_imputed)
+    <span class="kw">return</span> X_scaled, y.values, scaler, imputer</pre>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="c-model">
+    <div class="code-block">
+      <button class="copy-btn" onclick="copyCode(this)">COPY</button>
+<pre><span class="cmt"># model_training.py — Train Random Forest + LSTM</span>
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> sklearn.ensemble <span class="kw">import</span> RandomForestClassifier
+<span class="kw">from</span> sklearn.model_selection <span class="kw">import</span> train_test_split
+<span class="kw">from</span> sklearn.metrics <span class="kw">import</span> classification_report, roc_auc_score
+<span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras.models <span class="kw">import</span> Sequential
+<span class="kw">from</span> tensorflow.keras.layers <span class="kw">import</span> LSTM, Dense, Dropout
+
+<span class="cmt">## ── RANDOM FOREST ──────────────────────────────────</span>
+<span class="kw">def</span> <span class="fn">train_random_forest</span>(X, y):
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X, y, test_size=<span class="num">0.2</span>, random_state=<span class="num">42</span>, stratify=y)
+    rf = RandomForestClassifier(
+        n_estimators=<span class="num">200</span>,    <span class="cmt"># 200 trees</span>
+        max_depth=<span class="num">15</span>,         <span class="cmt"># prevent overfitting</span>
+        class_weight=<span class="str">'balanced'</span>,  <span class="cmt"># handle class imbalance</span>
+        random_state=<span class="num">42</span>,
+        n_jobs=<span class="num">-1</span>             <span class="cmt"># use all CPU cores</span>
+    )
+    rf.fit(X_tr, y_tr)
+    y_pred = rf.predict(X_te)
+    print(classification_report(y_te, y_pred,
+          target_names=[<span class="str">'no_event'</span>,<span class="str">'flood'</span>,<span class="str">'cyclone'</span>,<span class="str">'earthquake'</span>]))
+    <span class="kw">return</span> rf, X_te, y_te
+
+<span class="cmt">## ── LSTM ────────────────────────────────────────────</span>
+<span class="kw">def</span> <span class="fn">build_lstm</span>(seq_len=<span class="num">72</span>, n_features=<span class="num">14</span>, n_classes=<span class="num">4</span>):
+    <span class="str">"""LSTM reads 72-hour sequences to catch time patterns."""</span>
+    model = Sequential([
+        LSTM(<span class="num">128</span>, return_sequences=<span class="kw">True</span>,
+             input_shape=(seq_len, n_features)),
+        Dropout(<span class="num">0.3</span>),
+        LSTM(<span class="num">128</span>),              <span class="cmt"># second LSTM layer</span>
+        Dropout(<span class="num">0.3</span>),
+        Dense(<span class="num">64</span>, activation=<span class="str">'relu'</span>),
+        Dense(n_classes, activation=<span class="str">'softmax'</span>)  <span class="cmt"># probabilities</span>
+    ])
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=<span class="num">0.001</span>),
+        loss=<span class="str">'sparse_categorical_crossentropy'</span>,
+        metrics=[<span class="str">'accuracy'</span>]
+    )
+    <span class="kw">return</span> model
+
+<span class="kw">def</span> <span class="fn">train_lstm</span>(model, X_seq, y_seq, epochs=<span class="num">50</span>):
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X_seq, y_seq, test_size=<span class="num">0.2</span>, random_state=<span class="num">42</span>)
+    history = model.fit(
+        X_tr, y_tr,
+        validation_data=(X_te, y_te),
+        epochs=epochs, batch_size=<span class="num">32</span>,
+        callbacks=[
+            tf.keras.callbacks.EarlyStopping(patience=<span class="num">5</span>, restore_best_weights=<span class="kw">True</span>),
+            tf.keras.callbacks.ReduceLROnPlateau(factor=<span class="num">0.5</span>, patience=<span class="num">3</span>)
+        ]
+    )
+    <span class="kw">return</span> model, history</pre>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="c-predict">
+    <div class="code-block">
+      <button class="copy-btn" onclick="copyCode(this)">COPY</button>
+<pre><span class="cmt"># prediction_system.py — Run inference on live data</span>
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">import</span> joblib, json
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime
+
+CLASSES = [<span class="str">'no_event'</span>, <span class="str">'flood'</span>, <span class="str">'cyclone'</span>, <span class="str">'earthquake'</span>]
+THRESHOLD = <span class="num">0.55</span>  <span class="cmt"># confidence threshold to trigger alert</span>
+
+<span class="kw">class</span> <span class="fn">DisasterPredictor</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, rf_path, lstm_path, scaler_path):
+        self.rf    = joblib.load(rf_path)
+        self.lstm  = tf.keras.models.load_model(lstm_path)
+        self.scaler = joblib.load(scaler_path)
+
+    <span class="kw">def</span> <span class="fn">predict_rf</span>(self, features: dict) -> dict:
+        <span class="str">"""Instant prediction from current sensor reading."""</span>
+        X = np.array([[features[k] <span class="kw">for</span> k <span class="kw">in</span> FEATURE_COLS]])
+        X_scaled = self.scaler.transform(X)
+        proba = self.rf.predict_proba(X_scaled)[<span class="num">0</span>]
+        label = CLASSES[np.argmax(proba)]
+        <span class="kw">return</span> {<span class="str">'label'</span>: label, <span class="str">'confidence'</span>: float(max(proba)),
+                <span class="str">'probabilities'</span>: dict(zip(CLASSES, proba.tolist()))}
+
+    <span class="kw">def</span> <span class="fn">predict_lstm</span>(self, sequence: np.ndarray) -> dict:
+        <span class="str">"""Temporal prediction using 72-hour history."""</span>
+        seq = sequence.reshape(<span class="num">1</span>, *sequence.shape)
+        proba = self.lstm.predict(seq, verbose=<span class="num">0</span>)[<span class="num">0</span>]
+        label = CLASSES[np.argmax(proba)]
+        <span class="kw">return</span> {<span class="str">'label'</span>: label, <span class="str">'confidence'</span>: float(max(proba)),
+                <span class="str">'probabilities'</span>: dict(zip(CLASSES, proba.tolist()))}
+
+    <span class="kw">def</span> <span class="fn">ensemble_predict</span>(self, features, sequence) -> dict:
+        <span class="str">"""Combine RF (instant) + LSTM (temporal) predictions."""</span>
+        rf_res   = self.predict_rf(features)
+        lstm_res = self.predict_lstm(sequence)
+        <span class="cmt"># Weighted average: LSTM gets more weight for time-sensitive events</span>
+        combo = {}
+        <span class="kw">for</span> cls <span class="kw">in</span> CLASSES:
+            combo[cls] = (<span class="num">0.4</span> * rf_res[<span class="str">'probabilities'</span>][cls] +
+                          <span class="num">0.6</span> * lstm_res[<span class="str">'probabilities'</span>][cls])
+        best = max(combo, key=combo.get)
+        <span class="kw">return</span> {<span class="str">'label'</span>: best, <span class="str">'confidence'</span>: combo[best],
+                <span class="str">'probabilities'</span>: combo, <span class="str">'alert'</span>: combo[best] >= THRESHOLD,
+                <span class="str">'timestamp'</span>: datetime.utcnow().isoformat()}</pre>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="c-alert">
+    <div class="code-block">
+      <button class="copy-btn" onclick="copyCode(this)">COPY</button>
+<pre><span class="cmt"># alert_system.py — SMS + Email dispatch (simulated)</span>
+<span class="kw">import</span> smtplib, logging
+<span class="kw">from</span> twilio.rest <span class="kw">import</span> Client
+<span class="kw">from</span> dataclasses <span class="kw">import</span> dataclass
+<span class="kw">from</span> typing <span class="kw">import</span> List
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(<span class="str">'AlertSystem'</span>)
+
+<span class="var">@dataclass</span>
+<span class="kw">class</span> <span class="fn">Alert</span>:
+    disaster_type: str
+    severity: str        <span class="cmt"># critical / high / medium / low</span>
+    region: str
+    confidence: float
+    message: str
+
+<span class="kw">class</span> <span class="fn">AlertDispatcher</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, twilio_sid, twilio_token, from_phone,
+                 smtp_host, smtp_user, smtp_pass):
+        self.twilio  = Client(twilio_sid, twilio_token)
+        self.from_ph = from_phone
+        self.smtp    = (smtp_host, smtp_user, smtp_pass)
+
+    <span class="kw">def</span> <span class="fn">send_sms</span>(self, alert: Alert, phones: List[str]):
+        msg = (<span class="str">f"⚠️ DISASTER ALERT [{alert.severity.upper()}]\n"</span>
+               <span class="str">f"Type: {alert.disaster_type}\n"</span>
+               <span class="str">f"Region: {alert.region}\n"</span>
+               <span class="str">f"Confidence: {alert.confidence:.0%}\n"</span>
+               <span class="str">f"{alert.message}\n"</span>
+               <span class="str">f"Stay safe. Follow official instructions."</span>)
+        <span class="kw">for</span> phone <span class="kw">in</span> phones:
+            <span class="kw">try</span>:
+                self.twilio.messages.create(
+                    body=msg, from_=self.from_ph, to=phone)
+                log.info(<span class="str">f"SMS sent to {phone}"</span>)
+            <span class="kw">except</span> Exception <span class="kw">as</span> e:
+                log.error(<span class="str">f"SMS failed {phone}: {e}"</span>)
+
+    <span class="kw">def</span> <span class="fn">send_email</span>(self, alert: Alert, emails: List[str]):
+        subject = <span class="str">f"[ALERT] {alert.severity} {alert.disaster_type} — {alert.region}"</span>
+        body = <span class="str">f"""
+DISASTER EARLY WARNING — {alert.severity.upper()}
+Disaster: {alert.disaster_type}
+Location: {alert.region}
+AI Confidence: {alert.confidence:.1%}
+
+{alert.message}
+
+-- DisasterWatch AI System"""</span>
+        host, user, pwd = self.smtp
+        <span class="kw">with</span> smtplib.SMTP_SSL(host, <span class="num">465</span>) <span class="kw">as</span> s:
+            s.login(user, pwd)
+            <span class="kw">for</span> email <span class="kw">in</span> emails:
+                s.sendmail(user, email,
+                    <span class="str">f"Subject: {subject}\n\n{body}"</span>)
+                log.info(<span class="str">f"Email sent to {email}"</span>)</pre>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="c-flask">
+    <div class="code-block">
+      <button class="copy-btn" onclick="copyCode(this)">COPY</button>
+<pre><span class="cmt"># app.py — Flask web API for DisasterWatch</span>
+<span class="kw">from</span> flask <span class="kw">import</span> Flask, request, jsonify, render_template
+<span class="kw">from</span> flask_cors <span class="kw">import</span> CORS
+<span class="kw">import</span> json
+<span class="kw">from</span> prediction_system <span class="kw">import</span> DisasterPredictor
+<span class="kw">from</span> alert_system <span class="kw">import</span> AlertDispatcher, Alert
+
+app = Flask(__name__)
+CORS(app)
+
+<span class="cmt"># Load models once at startup</span>
+predictor = DisasterPredictor(<span class="str">'models/rf_model.pkl'</span>,
+                              <span class="str">'models/lstm_model.h5'</span>,
+                              <span class="str">'models/scaler.pkl'</span>)
+dispatcher = AlertDispatcher(**load_config(<span class="str">'config.json'</span>))
+
+<span class="var">@app.route</span>(<span class="str">'/predict'</span>, methods=[<span class="str">'POST'</span>])
+<span class="kw">def</span> <span class="fn">predict</span>():
+    <span class="str">"""POST sensor readings → get disaster prediction."""</span>
+    data = request.get_json()
+    features = data.get(<span class="str">'features'</span>, {})
+    sequence = np.array(data.get(<span class="str">'sequence'</span>, []))
+    result = predictor.ensemble_predict(features, sequence)
+    <span class="cmt"># Auto-dispatch alert if confidence exceeds threshold</span>
+    <span class="kw">if</span> result[<span class="str">'alert'</span>] <span class="kw">and</span> result[<span class="str">'label'</span>] != <span class="str">'no_event'</span>:
+        alert = Alert(
+            disaster_type=result[<span class="str">'label'</span>],
+            severity=get_severity(result[<span class="str">'confidence'</span>]),
+            region=features.get(<span class="str">'region'</span>, <span class="str">'Unknown'</span>),
+            confidence=result[<span class="str">'confidence'</span>],
+            message=<span class="str">f"AI model detected {result['label']} risk."</span>
+        )
+        dispatcher.send_sms(alert, get_subscribers(features[<span class="str">'region'</span>]))
+    <span class="kw">return</span> jsonify(result)
+
+<span class="var">@app.route</span>(<span class="str">'/alerts'</span>, methods=[<span class="str">'GET'</span>])
+<span class="kw">def</span> <span class="fn">get_alerts</span>():
+    <span class="str">"""Return current active alerts as JSON."""</span>
+    <span class="kw">return</span> jsonify(load_active_alerts())
+
+<span class="kw">def</span> <span class="fn">get_severity</span>(confidence):
+    <span class="kw">if</span> confidence >= <span class="num">0.9</span>: <span class="kw">return</span> <span class="str">'critical'</span>
+    <span class="kw">elif</span> confidence >= <span class="num">0.75</span>: <span class="kw">return</span> <span class="str">'high'</span>
+    <span class="kw">elif</span> confidence >= <span class="num">0.6</span>: <span class="kw">return</span> <span class="str">'medium'</span>
+    <span class="kw">return</span> <span class="str">'low'</span>
+
+<span class="kw">if</span> __name__ == <span class="str">'__main__'</span>:
+    app.run(debug=<span class="kw">True</span>, host=<span class="str">'0.0.0.0'</span>, port=<span class="num">5000</span>)</pre>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SETUP ===================== -->
+<div class="panel" id="tab-setup">
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">GitHub Project Structure</div>
+      <div class="tree">
+<div><span class="dir">disaster-watch/</span></div>
+<div>├── <span class="dir">data/</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">weather_raw.csv</span> <span class="cmt2">← NOAA data</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">seismic_raw.csv</span> <span class="cmt2">← USGS data</span></div>
+<div>│ &nbsp;&nbsp;└── <span class="file">flood_events.csv</span></div>
+<div>├── <span class="dir">notebooks/</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">01_eda.ipynb</span></div>
+<div>│ &nbsp;&nbsp;└── <span class="file">02_model_eval.ipynb</span></div>
+<div>├── <span class="dir">src/</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">data_preprocessing.py</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">feature_engineering.py</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">model_training.py</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">prediction_system.py</span></div>
+<div>│ &nbsp;&nbsp;└── <span class="file">alert_system.py</span></div>
+<div>├── <span class="dir">models/</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">rf_model.pkl</span></div>
+<div>│ &nbsp;&nbsp;├── <span class="file">lstm_model.h5</span></div>
+<div>│ &nbsp;&nbsp;└── <span class="file">scaler.pkl</span></div>
+<div>├── <span class="dir">templates/</span> <span class="cmt2">← Flask HTML</span></div>
+<div>├── <span class="file">app.py</span> <span class="cmt2">← Flask entrypoint</span></div>
+<div>├── <span class="file">config.json</span> <span class="cmt2">← API keys (gitignore!)</span></div>
+<div>├── <span class="file">requirements.txt</span></div>
+<div>└── <span class="file">README.md</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Implementation Steps</div>
+      <div class="step-list scroll-y" style="max-height:380px">
+        <div class="step-item">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Collect & Prepare Data</div>
+            <div class="step-desc">Download historical data from NOAA, USGS, IBTrACS. Merge by date/region. Handle missing values.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Exploratory Data Analysis</div>
+            <div class="step-desc">Plot distributions, correlations, seasonal trends. Identify key features using correlation matrices.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Feature Engineering</div>
+            <div class="step-desc">Create rolling averages, anomaly scores, composite indices (flood_score, cyclone_idx). Encode categorical regions.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">Train Models</div>
+            <div class="step-desc">Train Random Forest on tabular data. Build LSTM for time-series sequences. Tune hyperparameters.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <div class="step-title">Evaluate & Validate</div>
+            <div class="step-desc">Check accuracy, precision, recall, F1, AUC. Validate on held-out regions. Ensure low false-positive rate.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <div class="step-title">Build Flask API</div>
+            <div class="step-desc">Create /predict endpoint. Add authentication. Connect to live weather & seismic APIs.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">7</div>
+          <div class="step-body">
+            <div class="step-title">Connect Alert System</div>
+            <div class="step-desc">Integrate Twilio SMS + SendGrid email. Set severity thresholds. Manage subscriber lists per region.</div>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">8</div>
+          <div class="step-body">
+            <div class="step-title">Deploy & Monitor</div>
+            <div class="step-desc">Deploy on AWS/GCP. Set up cron jobs for hourly predictions. Add model drift monitoring. Retrain monthly.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Future Improvements</div>
+    <div class="grid3">
+      <div style="padding:10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;margin-bottom:5px">Satellite Imagery</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.6">Use CNN on NASA/ESA satellite images to detect flood extent and cyclone eye formation.</div>
+      </div>
+      <div style="padding:10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;margin-bottom:5px">Graph Neural Networks</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.6">Model spatial dependencies between regions to improve prediction accuracy across borders.</div>
+      </div>
+      <div style="padding:10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;margin-bottom:5px">Mobile App</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.6">Push notifications, offline maps, evacuation routes, and crowdsourced damage reports.</div>
+      </div>
+      <div style="padding:10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;margin-bottom:5px">IoT Sensor Network</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.6">Integrate with real river gauges, weather stations, and seismic arrays for higher resolution data.</div>
+      </div>
+      <div style="padding:10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;margin-bottom:5px">NLP Social Media</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.6">Monitor Twitter/X for early disaster reports. NLP can detect keywords 30min before official alerts.</div>
+      </div>
+      <div style="padding:10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;margin-bottom:5px">Reinforcement Learning</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.6">Optimise alert timing to maximise evacuation success while minimising false alarms and alert fatigue.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end shell -->
+
+<script>
+// ── Clock ───────────────────────────────────────────
+function tick(){
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toISOString().slice(11,19)+' UTC';
+}
+tick(); setInterval(tick,1000);
+
+// ── Tab switching ───────────────────────────────────
+function switchTab(name){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  const btns=[...document.querySelectorAll('.nav-btn')];
+  btns.find(b=>b.textContent.trim().toLowerCase().startsWith(name))?.classList.add('active');
+  if(name==='alerts') populateAlertFeed();
+}
+function switchInner(el,id){
+  const parent=el.closest('.panel')||el.closest('.card');
+  el.parentElement.querySelectorAll('.inner-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  const panel=document.getElementById(id);
+  panel.closest('.panel').querySelectorAll('.inner-panel').forEach(p=>p.classList.remove('active'));
+  panel.classList.add('active');
+}
+
+// ── Alert data ──────────────────────────────────────
+let alerts=[
+  {type:'flood',sev:'critical',title:'Major Flood Warning — Bangladesh Delta',loc:'Bangladesh, 22.8°N 90.4°E',conf:91,time:'02:14',ch:['SMS','Email'],icon:'🌊'},
+  {type:'cyclone',sev:'high',title:'Cyclone Formation — Arabian Sea',loc:'Arabian Sea, 18.2°N 64.1°E',conf:76,time:'04:38',ch:['SMS'],icon:'🌀'},
+  {type:'earthquake',sev:'high',title:'M6.2 Earthquake — Honshu, Japan',loc:'Japan, 35.6°N 140.7°E',conf:99,time:'06:51',ch:['SMS','Email'],icon:'⚡'},
+  {type:'flood',sev:'medium',title:'Heavy Rainfall Advisory — Thailand',loc:'Thailand, 15.4°N 101.0°E',conf:68,time:'08:03',ch:['Email'],icon:'🌧'},
+];
+
+function populateAlertFeed(){
+  const feed=document.getElementById('alertFeed');
+  feed.innerHTML='';
+  alerts.forEach((a,i)=>{
+    const div=document.createElement('div');
+    div.className=`alert-item sev-${a.sev}`;
+    div.style.animationDelay=`${i*.08}s`;
+    div.innerHTML=`
+      <div class="alert-icon" style="background:var(--${a.type==='flood'?'flood':a.type==='cyclone'?'cyclone':'quake'}-bg)">${a.icon}</div>
+      <div class="alert-body">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-meta">
+          <span class="tag tag-${a.type==='flood'?'flood':a.type==='cyclone'?'cyclone':'quake'}">${a.type}</span>
+          &nbsp;Sev: ${a.sev} &nbsp;·&nbsp; Conf: ${a.conf}%
+          &nbsp;·&nbsp; ${a.ch.map(c=>`<span class="tag tag-gray">${c}</span>`).join(' ')}
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:3px">${a.loc}</div>
+      </div>
+      <div class="alert-time">${a.time}</div>`;
+    feed.appendChild(div);
+  });
+}
+
+// ── Dispatch alert ──────────────────────────────────
+function dispatchAlert(){
+  const type=document.getElementById('alertType').value;
+  const sev=document.getElementById('alertSev').value.toLowerCase();
+  const msg=document.getElementById('alertMsg').value;
+  const now=new Date().toISOString().slice(11,16);
+  const icons={flood:'🌊',cyclone:'🌀',earthquake:'⚡',tsunami:'🌊'};
+  const ch=[];
+  if(document.getElementById('chkSMS').checked) ch.push('SMS');
+  if(document.getElementById('chkEmail').checked) ch.push('Email');
+  if(document.getElementById('chkPush').checked) ch.push('Push');
+  alerts.unshift({type,sev,title:msg,loc:'Manual dispatch',conf:85,time:now,ch,icon:icons[type]||'⚠️'});
+  document.getElementById('m-alerts').textContent=alerts.length;
+  document.getElementById('alertBadge').textContent=alerts.filter(a=>a.sev==='critical'||a.sev==='high').length;
+  populateAlertFeed();
+  addToLog(`ALERT dispatched: [${sev.toUpperCase()}] ${type} — ${ch.join(',')} sent`,'err');
+  showToast(`${sev.toUpperCase()} ALERT dispatched`,`${type} → ${msg.slice(0,50)}`);
+}
+
+function sendTestAlert(){
+  document.getElementById('alertMsg').value='TEST — Flood drill Bay of Bengal coast';
+  document.getElementById('alertType').value='flood';
+  document.getElementById('alertSev').value='Medium';
+  dispatchAlert();
+}
+
+function simulateEmergency(){
+  document.getElementById('alertMsg').value='CRITICAL — M8.1 earthquake off Sumatra, tsunami watch issued';
+  document.getElementById('alertType').value='tsunami';
+  document.getElementById('alertSev').value='Critical';
+  dispatchAlert();
+}
+
+// ── Toast ───────────────────────────────────────────
+function showToast(title,msg){
+  const area=document.getElementById('toastArea');
+  const t=document.createElement('div');
+  t.className='toast';
+  t.innerHTML=`<div class="toast-title">${title}</div><div>${msg}</div>`;
+  area.appendChild(t);
+  setTimeout(()=>t.remove(),4200);
+}
+
+// ── Prediction ──────────────────────────────────────
+function runPrediction(){
+  const rain=parseFloat(document.getElementById('pRain').value);
+  const wind=parseFloat(document.getElementById('pWind').value);
+  const seismic=parseFloat(document.getElementById('pSeismic').value);
+  const sst=parseFloat(document.getElementById('pSST').value);
+  const river=parseFloat(document.getElementById('pRiver').value);
+  const soil=parseFloat(document.getElementById('pSoil').value);
+  const region=document.getElementById('pRegion').value;
+  // Heuristic scoring
+  const floodScore = Math.min(99, Math.round(rain/5 * 0.4 + river*6 * 0.35 + soil*0.7 * 0.25));
+  const cycloneScore = Math.min(99, Math.round((sst-26)*8 + wind/4));
+  const quakeScore = Math.min(99, Math.round(seismic*12 + (region.includes('Pacific')?25:10)));
+  const noEventScore = Math.max(0, 100 - Math.max(floodScore,cycloneScore,quakeScore));
+  const probs = {flood:floodScore,cyclone:cycloneScore,earthquake:quakeScore,no_event:noEventScore};
+  const best = Object.entries(probs).sort((a,b)=>b[1]-a[1])[0];
+  const conf = best[1];
+  const label = best[0];
+  const sev = conf>=90?'critical':conf>=75?'high':conf>=60?'medium':'low';
+  const sevColor = {critical:'var(--red)',high:'var(--quake2)',medium:'var(--cyclone2)',low:'var(--flood2)'}[sev];
+  document.getElementById('predResult').innerHTML=`
+    <div class="card-title">Prediction Result</div>
+    <div style="text-align:center;padding:20px 0 16px">
+      <div style="font-size:40px;margin-bottom:8px">${label==='flood'?'🌊':label==='cyclone'?'🌀':label==='earthquake'?'⚡':'✅'}</div>
+      <div style="font-family:var(--font-mono);font-size:20px;font-weight:700;color:${sevColor};text-transform:uppercase;margin-bottom:4px">${label.replace('_',' ')}</div>
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--text3)">Confidence: <span style="color:${sevColor}">${conf}%</span> &nbsp;·&nbsp; Severity: <span class="tag tag-${sev==='critical'||sev==='high'?'red':'flood'}" style="font-size:10px">${sev}</span></div>
+    </div>
+    <div style="margin-bottom:14px">
+      <div class="prob-row"><div class="prob-label" style="font-size:12px">Flood</div><div class="prob-track"><div class="prob-fill" style="width:${floodScore}%;background:var(--flood)"></div></div><div class="prob-pct">${floodScore}%</div></div>
+      <div class="prob-row"><div class="prob-label" style="font-size:12px">Cyclone</div><div class="prob-track"><div class="prob-fill" style="width:${cycloneScore}%;background:var(--cyclone)"></div></div><div class="prob-pct">${cycloneScore}%</div></div>
+      <div class="prob-row"><div class="prob-label" style="font-size:12px">Earthquake</div><div class="prob-track"><div class="prob-fill" style="width:${quakeScore}%;background:var(--quake)"></div></div><div class="prob-pct">${quakeScore}%</div></div>
+    </div>
+    <div style="background:var(--bg3);border-radius:6px;padding:10px;font-size:12px;color:var(--text2);border:1px solid var(--border)">
+      Region: <strong style="color:var(--text)">${region}</strong> &nbsp;·&nbsp;
+      Model: <strong style="color:var(--text)">${document.getElementById('pModel').value.split(' ')[0]}</strong> &nbsp;·&nbsp;
+      ${conf>=60?'<span class="tag tag-red" style="font-size:10px">⚠ Alert triggered</span>':'<span class="tag tag-green" style="font-size:10px">✓ No alert</span>'}
+    </div>
+  `;
+  if(conf>=60) addToLog(`Prediction: ${label.toUpperCase()} @ ${conf}% — ${sev} alert for ${region}`,'warn');
+}
+
+// ── Training simulation ─────────────────────────────
+function simulateTrain(){
+  const epochs=parseInt(document.getElementById('trainEpochs').value)||50;
+  document.getElementById('trainLog').style.display='block';
+  const bars=document.getElementById('trainBars');
+  const term=document.getElementById('trainTerminal');
+  bars.innerHTML='';term.innerHTML='';
+  const models=['Random Forest','LSTM','Scaler'];
+  models.forEach((m,i)=>{
+    const row=document.createElement('div');
+    row.innerHTML=`<div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-bottom:3px"><span style="color:var(--text2)">${m}</span><span id="prog-${i}" style="color:var(--flood2)">0%</span></div><div class="train-progress"><div class="train-fill" id="bar-${i}" style="width:0%"></div></div>`;
+    bars.appendChild(row);
+  });
+  let epoch=0;
+  const interval=setInterval(()=>{
+    epoch++;
+    const pct=Math.round(epoch/epochs*100);
+    models.forEach((_,i)=>{
+      document.getElementById(`bar-${i}`).style.width=pct+'%';
+      document.getElementById(`prog-${i}`).textContent=pct+'%';
+    });
+    if(epoch%Math.max(1,Math.floor(epochs/8))===0||epoch===epochs){
+      const acc=(82+Math.random()*12).toFixed(1);
+      const loss=(0.8-epoch/epochs*0.6+Math.random()*0.05).toFixed(4);
+      addTrainLog(`Epoch ${epoch}/${epochs} — loss: ${loss} — val_acc: ${acc}%`,term,'ok');
+    }
+    if(epoch>=epochs){
+      clearInterval(interval);
+      addTrainLog('Training complete. Best model saved to models/','ok',term);
+      addToLog('Model retrain complete. New accuracy cached.','ok');
+    }
+  },60);
+}
+function addTrainLog(msg,term,type){
+  const d=document.createElement('div');
+  d.className='log-line';
+  const col={ok:'log-ok',warn:'log-warn',err:'log-err',info:'log-info'}[type]||'log-ok';
+  d.innerHTML=`<span class="${col}">${msg}</span>`;
+  term.appendChild(d);
+  term.scrollTop=term.scrollHeight;
+}
+
+// ── System log ──────────────────────────────────────
+let logCount=7;
+function addToLog(msg,type='info'){
+  const term=document.getElementById('terminal');
+  const now=new Date().toISOString().slice(11,19);
+  const d=document.createElement('div');
+  d.className='log-line';
+  const col={ok:'log-ok',warn:'log-warn',err:'log-err',info:'log-info'}[type]||'log-info';
+  const tag={ok:'OK&nbsp;&nbsp;&nbsp;',warn:'WARN ',err:'ALERT',info:'INFO '}[type]||'INFO ';
+  d.innerHTML=`<span class="log-time">[${now}]</span> <span class="${col}">${tag}</span> ${msg}`;
+  term.appendChild(d);
+  term.scrollTop=term.scrollHeight;
+  logCount++;
+}
+function addLog(){
+  const msgs=[
+    ['Seismic burst detected: M3.1 @ 34.2°N 136.5°E','warn'],
+    ['River gauge ID-4892 exceeded 9.5m threshold','warn'],
+    ['OpenWeatherMap poll complete: 142 zones','info'],
+    ['SMS batch sent: 230 subscribers notified','err'],
+    ['Model drift check passed: accuracy stable','ok'],
+  ];
+  const [m,t]=msgs[Math.floor(Math.random()*msgs.length)];
+  addToLog(m,t);
+}
+setInterval(()=>{
+  const items=[
+    ['Weather API polled — all sensors nominal','info'],
+    ['Seismic activity normal in monitored zones','ok'],
+    ['GDACS feed parsed — 0 new critical events','ok'],
+  ];
+  const [m,t]=items[Math.floor(Math.random()*items.length)];
+  addToLog(m,t);
+},12000);
+
+// ── Probability refresh ─────────────────────────────
+function refreshProbs(){
+  document.querySelectorAll('.prob-fill').forEach(el=>{
+    const cur=parseInt(el.style.width)||50;
+    const delta=Math.round((Math.random()-0.5)*12);
+    const nw=Math.max(5,Math.min(98,cur+delta));
+    el.style.width=nw+'%';
+    const pct=el.closest('.prob-row')?.querySelector('.prob-pct');
+    if(pct) pct.textContent=nw+'%';
+  });
+  addToLog('Prediction scores refreshed from latest sensor data','info');
+}
+
+// ── Copy code ───────────────────────────────────────
+function copyCode(btn){
+  const code=btn.nextElementSibling.textContent;
+  navigator.clipboard.writeText(code).then(()=>{
+    btn.textContent='COPIED!';
+    setTimeout(()=>btn.textContent='COPY',2000);
+  });
+}
+
+// ── SMS counter animation ───────────────────────────
+let smsCount=847;
+setInterval(()=>{
+  smsCount+=Math.floor(Math.random()*5);
+  const el=document.getElementById('m-sms');
+  if(el) el.textContent=smsCount;
+},8000);
+</script>
+</body>
+</html>
